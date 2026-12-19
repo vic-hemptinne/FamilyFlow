@@ -14,7 +14,7 @@
 
 *{box-sizing:border-box}
 
-body{margin:0;font-family:Arial,sans-serif;background:#f2f5f1;color:#21473e}
+body{margin:0;font:16px Arial,sans-serif;background:#f2f5f1;color:#21473e}
 
 header{background:#21473e;color:white;padding:25px;text-align:center}
 
@@ -28,39 +28,29 @@ nav button{background:#e8efe7;color:#21473e}
 
 main{max-width:900px;margin:auto;padding:20px}
 
-.card{background:white;border-radius:20px;padding:22px;margin-bottom:16px;box-shadow:0 4px 15px #00000008}
+.card{background:white;border-radius:20px;padding:22px;margin-bottom:16px}
 
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 
-.tile{background:white;border-radius:18px;padding:25px;text-align:center;cursor:pointer}
+.tile{background:white;color:#21473e;padding:22px;min-height:90px;font-size:18px}
 
-.tile span{display:block;font-size:35px;margin-bottom:10px}
-
-input,select,textarea{width:100%;padding:12px;border:1px solid #d5ded5;border-radius:10px;margin:6px 0;font-size:16px}
+input,select{width:100%;padding:12px;border:1px solid #d5ded5;border-radius:10px;margin:6px 0;font-size:16px}
 
 .item{display:flex;align-items:center;gap:10px;border-bottom:1px solid #eee;padding:12px 0}
 
 .item input{width:20px}
 
-.item span{flex:1;overflow-wrap:anywhere}
+.item div{flex:1;overflow-wrap:anywhere}
 
 .delete{background:#f9e7e4;color:#a33}
 
-.done{text-decoration:line-through;color:#999}
+.done{text-decoration:line-through;color:#777}
 
-img{max-width:100%;border-radius:14px}
+img{width:100%;max-height:250px;object-fit:cover;border-radius:14px}
 
 small{color:#678378}
 
-@media(max-width:500px){
-
-main{padding:12px}
-
-.tile{padding:16px}
-
-nav button{padding:9px;font-size:13px}
-
-}
+@media(max-width:500px){main{padding:12px}nav button{padding:9px;font-size:13px}}
 
 </style>
 
@@ -68,399 +58,253 @@ nav button{padding:9px;font-size:13px}
 
 <body>
 
-<header>
+<header><h1>FamilyFlow</h1><p>Votre famille, votre univers.</p></header>
 
-<h1>FamilyFlow</h1>
-
-<p>Votre famille, votre univers.</p>
-
-</header>
-
-<nav>
-
-<button onclick="show('home')">🏠 Accueil</button>
-
-<button onclick="show('agenda')">📅 Agenda</button>
-
-<button onclick="show('courses')">🛒 Courses</button>
-
-<button onclick="show('photos')">📸 Photos</button>
-
-<button onclick="show('voyages')">✈️ Voyages</button>
-
-<button onclick="show('tasks')">✅ Tâches</button>
-
-</nav>
+<nav id="menu"></nav>
 
 <main id="content"></main>
 
 <script>
 
-const members=[
+const labels={home:"🏠 Accueil",agenda:"📅 Agenda",courses:"🛒 Courses",photos:"📸 Photos",voyages:"✈️ Voyages",tasks:"✅ Tâches"};
 
-"Toute la famille",
+const members=["Toute la famille","Parent 1","Parent 2","Enfant 1","Enfant 2","Enfant 3","Enfant 4"];
 
-"Parent 1","Parent 2",
-
-"Enfant 1","Enfant 2",
-
-"Enfant 3","Enfant 4"
-
-];
-
-let data={
-
-agenda:[],
-
-courses:[],
-
-photos:[],
-
-voyages:[],
-
-tasks:[]
-
-};
+const data={agenda:[],courses:[],photos:[],voyages:[],tasks:[]};
 
 try{
 
-const saved=localStorage.getItem("familyflow");
+ const saved=JSON.parse(localStorage.getItem("familyflow"));
 
-if(saved)data=JSON.parse(saved);
+ if(saved)Object.keys(data).forEach(k=>{if(Array.isArray(saved[k]))data[k]=saved[k]});
 
 }catch(e){}
 
+const main=document.getElementById("content");
+
+function el(tag,text,parent){
+
+ const node=document.createElement(tag);
+
+ if(text!==undefined)node.textContent=text;
+
+ if(parent)parent.appendChild(node);
+
+ return node;
+
+}
+
+function btn(text,parent,action,style){
+
+ const b=el("button",text,parent);
+
+ b.onclick=action;
+
+ if(style)b.className=style;
+
+ return b;
+
+}
+
+function card(parent=main){
+
+ const c=el("section",undefined,parent);
+
+ c.className="card";
+
+ return c;
+
+}
+
 function save(){
 
-try{
+ try{localStorage.setItem("familyflow",JSON.stringify(data));return true}
 
-localStorage.setItem("familyflow",JSON.stringify(data));
-
-}catch(e){
-
-alert("Le stockage local est indisponible ou plein.");
+ catch(e){alert("Stockage local indisponible ou plein.");return false}
 
 }
 
-}
+function removeItem(k,i){
 
-function safe(value){
+ if(!confirm("Supprimer cet élément ?"))return;
 
-return String(value??"")
+ data[k].splice(i,1);
 
-.replace(/&/g,"&amp;")
+ save();
 
-.replace(/</g,"&lt;")
-
-.replace(/>/g,"&gt;")
-
-.replace(/"/g,"&quot;")
-
-.replace(/'/g,"&#39;");
+ show(k);
 
 }
 
-function add(section){
+function input(parent,type,placeholder){
 
-const title=document.getElementById("title").value.trim();
+ const n=el("input",undefined,parent);
 
-if(!title)return;
+ n.type=type;
 
-const date=document.getElementById("date");
+ n.placeholder=placeholder;
 
-const member=document.getElementById("member");
+ n.setAttribute("aria-label",placeholder);
 
-data[section].push({
-
-title:title,
-
-date:date?date.value:"",
-
-member:member?member.value:"",
-
-done:false
-
-});
-
-save();
-
-show(section);
+ return n;
 
 }
 
-function removeItem(section,index){
+function show(k){
 
-if(!confirm("Supprimer cet élément ?"))return;
+ main.replaceChildren();
 
-data[section].splice(index,1);
+ if(k==="home"){
 
-save();
+  const c=card();
 
-show(section);
+  el("h2","Bienvenue dans FamilyFlow !",c);
+
+  el("p","Organisez votre quotidien en famille.",c);
+
+  el("small","Démonstration : les données restent sur ce navigateur.",c);
+
+  const grid=el("div",undefined,main);
+
+  grid.className="grid";
+
+  Object.keys(labels).filter(x=>x!=="home").forEach(x=>btn(labels[x],grid,()=>show(x),"tile"));
+
+  return;
+
+ }
+
+ const c=card();
+
+ el("h2",labels[k],c);
+
+ if(k==="photos"){
+
+  const photo=input(c,"file","Choisir une image de test");
+
+  photo.accept="image/jpeg,image/png,image/webp";
+
+  photo.onchange=()=>{
+
+   const f=photo.files[0];
+
+   if(!f)return;
+
+   if(!["image/jpeg","image/png","image/webp"].includes(f.type)||f.size>3000000){
+
+    alert("Choisis une image JPG, PNG ou WebP de moins de 3 Mo.");
+
+    return;
+
+   }
+
+   const reader=new FileReader();
+
+   reader.onload=()=>{
+
+    data.photos.push(reader.result);
+
+    if(!save())data.photos.pop();
+
+    show(k);
+
+   };
+
+   reader.readAsDataURL(f);
+
+  };
+
+  el("small","Photos de test uniquement.",c);
+
+ }else{
+
+  const title=input(c,"text","Ajouter un élément");
+
+  title.maxLength=100;
+
+  const date=k==="agenda"||k==="voyages"?input(c,"date","Date"):null;
+
+  let member=null;
+
+  if(k==="agenda"||k==="tasks"){
+
+   member=el("select",undefined,c);
+
+   members.forEach(m=>el("option",m,member));
+
+  }
+
+  function add(){
+
+   if(!title.value.trim())return;
+
+   data[k].push({title:title.value.trim(),date:date?date.value:"",member:member?member.value:"",done:false});
+
+   save();
+
+   show(k);
+
+  }
+
+  btn("Ajouter",c,add);
+
+  title.onkeydown=e=>{if(e.key==="Enter")add()};
+
+ }
+
+ const list=card();
+
+ if(!data[k].length)el("p","Aucun élément pour le moment.",list);
+
+ data[k].forEach((item,i)=>{
+
+  const row=el("div",undefined,list);
+
+  row.className="item";
+
+  if(k==="photos"){
+
+   const image=el("img",undefined,row);
+
+   image.src=item;
+
+   image.alt="Photo de test";
+
+  }else{
+
+   if(k==="courses"||k==="tasks"){
+
+    const check=el("input",undefined,row);
+
+    check.type="checkbox";
+
+    check.checked=!!item.done;
+
+    check.setAttribute("aria-label",item.title);
+
+    check.onchange=()=>{item.done=check.checked;save();show(k)};
+
+   }
+
+   const text=el("div",undefined,row);
+
+   if(item.done)text.className="done";
+
+   el("strong",item.title,text);
+
+   el("br",undefined,text);
+
+   el("small",[item.date,item.member].filter(Boolean).join(" · "),text);
+
+  }
+
+  btn("Supprimer",row,()=>removeItem(k,i),"delete");
+
+ });
 
 }
 
-function toggle(section,index){
-
-data[section][index].done=!data[section][index].done;
-
-save();
-
-show(section);
-
-}
-
-function list(section,checkable){
-
-if(!data[section].length){
-
-return "<p>Aucun élément pour le moment.</p>";
-
-}
-
-return data[section].map((item,i)=>\`
-
-<div class="item">
-
-\${checkable?\`<input type="checkbox"
-
-\${item.done?"checked":""}
-
-onchange="toggle('\${section}',\${i})">\`:""}
-
-<span class="\${item.done?"done":""}">
-
-<strong>\${safe(item.title)}</strong><br>
-
-<small>\${safe(item.date)} \${safe(item.member)}</small>
-
-</span>
-
-<button class="delete"
-
-onclick="removeItem('\${section}',\${i})">×</button>
-
-</div>\`).join("");
-
-}
-
-function memberSelect(){
-
-return '<select id="member">'+
-
-members.map(m=>'<option>'+safe(m)+'</option>').join("")
-
-+'</select>';
-
-}
-
-function show(section){
-
-const content=document.getElementById("content");
-
-if(section==="home"){
-
-content.innerHTML=\`
-
-<div class="card">
-
-<h2>Bienvenue dans FamilyFlow !</h2>
-
-<p>Organisez votre quotidien en famille.</p>
-
-<small>Prototype de démonstration • stockage local</small>
-
-</div>
-
-<div class="grid">
-
-<div class="tile" onclick="show('agenda')">
-
-<span>📅</span>Agenda
-
-</div>
-
-<div class="tile" onclick="show('courses')">
-
-<span>🛒</span>Courses
-
-</div>
-
-<div class="tile" onclick="show('photos')">
-
-<span>📸</span>Photos
-
-</div>
-
-<div class="tile" onclick="show('voyages')">
-
-<span>✈️</span>Voyages
-
-</div>
-
-<div class="tile" onclick="show('tasks')">
-
-<span>✅</span>Organisation
-
-</div>
-
-</div>\`;
-
-}
-
-if(section==="agenda"){
-
-content.innerHTML=\`
-
-<div class="card">
-
-<h2>📅 Agenda familial</h2>
-
-<input id="title" placeholder="Nom du rendez-vous">
-
-<input id="date" type="date">
-
-\${memberSelect()}
-
-<button onclick="add('agenda')">Ajouter</button>
-
-</div>
-
-<div class="card">\${list("agenda",false)}</div>\`;
-
-}
-
-if(section==="courses"){
-
-content.innerHTML=\`
-
-<div class="card">
-
-<h2>🛒 Liste de courses</h2>
-
-<input id="title" placeholder="Ajouter un article">
-
-<button onclick="add('courses')">Ajouter</button>
-
-</div>
-
-<div class="card">\${list("courses",true)}</div>\`;
-
-}
-
-if(section==="voyages"){
-
-content.innerHTML=\`
-
-<div class="card">
-
-<h2>✈️ Nos voyages</h2>
-
-<input id="title" placeholder="Destination">
-
-<input type="date" id="date">
-
-<button onclick="add('voyages')">Ajouter</button>
-
-</div>
-
-<div class="card">\${list("voyages",false)}</div>\`;
-
-}
-
-if(section==="tasks"){
-
-content.innerHTML=\`
-
-<div class="card">
-
-<h2>✅ Organisation familiale</h2>
-
-<input id="title" placeholder="Nouvelle tâche">
-
-\${memberSelect()}
-
-<button onclick="add('tasks')">Ajouter</button>
-
-</div>
-
-<div class="card">\${list("tasks",true)}</div>\`;
-
-}
-
-if(section==="photos"){
-
-content.innerHTML=\`
-
-<div class="card">
-
-<h2>📸 Nos photos</h2>
-
-<input type="file" accept="image/jpeg,image/png,image/webp"
-
-onchange="addPhoto(event)">
-
-<p>Ajoutez une image de test.</p>
-
-</div>
-
-<div class="grid">
-
-\${data.photos.map((p,i)=>\`
-
-<div class="card">
-
-<img src="\${safe(p)}" alt="Photo">
-
-<button class="delete"
-
-onclick="removeItem('photos',\${i})">Supprimer</button>
-
-</div>\`).join("")}
-
-</div>\`;
-
-}
-
-}
-
-function addPhoto(event){
-
-const file=event.target.files[0];
-
-if(!file)return;
-
-if(!["image/jpeg","image/png","image/webp"].includes(file.type)){
-
-alert("Choisis une image JPG, PNG ou WebP.");
-
-return;
-
-}
-
-if(file.size>3000000){
-
-alert("Choisis une image de moins de 3 Mo.");
-
-return;
-
-}
-
-const reader=new FileReader();
-
-reader.onload=()=>{
-
-data.photos.push(reader.result);
-
-save();
-
-show("photos");
-
-};
-
-reader.readAsDataURL(file);
-
-}
+Object.keys(labels).forEach(k=>btn(labels[k],document.getElementById("menu"),()=>show(k)));
 
 show("home");
 
@@ -468,4 +312,4 @@ show("home");
 
 </body>
 
-</html>
+</html
